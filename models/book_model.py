@@ -11,6 +11,15 @@ SCOPES = {
     "category": ["category_name"],
 }
 
+SORTS = {
+    "relevance": "relevance",
+    "newest": "newest",
+    "popular": "popular",
+    "title": "title",
+    "author": "author",
+    "year": "year",
+}
+
 BASE_SELECT = """
     SELECT b.*, c.name AS category_name
     FROM books b
@@ -44,7 +53,7 @@ class BookModel:
         rows = conn.execute(f"{BASE_SELECT} {where_sql}", params).fetchall()
         conn.close()
 
-        toks = [t.lower() for t in tokens(q)]
+        toks = [_norm(t) for t in tokens(q) if t]
         if toks:
             fields = SCOPES[scope]
             rows = [
@@ -103,7 +112,7 @@ class BookModel:
     @staticmethod
     def suggest(q, limit=6):
         """Gợi ý nhanh khi gõ: tên sách, tác giả, thể loại."""
-        toks = [t.lower() for t in tokens(q)]
+        toks = [_norm(t) for t in tokens(q) if t]
         if not toks:
             return []
 
