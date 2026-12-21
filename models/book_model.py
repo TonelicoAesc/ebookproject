@@ -3,21 +3,12 @@ from utils import tokens, unaccent
 
 PER_PAGE = 12
 
-# Phạm vi tìm kiếm -> các cột được so khớp
+# Phạm vi tìm kiếm -> tên cột (khớp alias trong BASE_SELECT)
 SCOPES = {
-    "all": ["b.title", "b.author", "c.name", "b.description", "b.tags"],
-    "title": ["b.title"],
-    "author": ["b.author"],
-    "category": ["c.name"],
-}
-
-SORTS = {
-    "relevance": "relevance",
-    "newest": "b.created_at DESC, b.id DESC",
-    "popular": "b.views DESC, b.id DESC",
-    "title": "unaccent(b.title) ASC",
-    "author": "unaccent(b.author) ASC, unaccent(b.title) ASC",
-    "year": "b.publish_year DESC, b.id DESC",
+    "all": ["title", "author", "category_name", "description", "tags"],
+    "title": ["title"],
+    "author": ["author"],
+    "category": ["category_name"],
 }
 
 BASE_SELECT = """
@@ -27,19 +18,18 @@ BASE_SELECT = """
 """
 
 
+def _norm(value):
+    return unaccent(str(value or "")).lower()
+
+
 class BookModel:
     @staticmethod
     def search(q="", scope="all", category_id=None, author="", sort="relevance",
                page=1, per_page=PER_PAGE):
         """Tìm sách theo từ khóa (không phân biệt hoa thường và dấu).
-        Mọi từ trong q phải xuất hiện ở ít nhất một cột thuộc phạm vi tìm kiếm."""
+        Lọc và sắp xếp bằng Python để chạy được trên cả Turso từ xa lẫn SQLite cục bộ."""
         scope = scope if scope in SCOPES else "all"
         where, params = ["1=1"], []
-
-        for tok in tokens(q):
-            cols = " OR ".join(f"unaccent({col}) LIKE ?" for col in SCOPES[scope])
-            where.append(f"({cols})")
-            params.extend([f"%{tok}%"] * len(SCOPES[scope]))
 
         if category_id:
             where.append("b.category_id = ?")
@@ -50,34 +40,59 @@ class BookModel:
 
         where_sql = " WHERE " + " AND ".join(where)
 
-        if sort == "relevance":
-            if tokens(q):
-                full = unaccent(q).strip()
-                # Khớp tên sách -> khớp tác giả -> khớp thể loại/mô tả
-                order = (
-                    "CASE WHEN unaccent(b.title) LIKE ? THEN 0 "
-                    "WHEN unaccent(b.title) LIKE ? THEN 1 "
-                    "WHEN unaccent(b.author) LIKE ? THEN 2 "
-                    "WHEN unaccent(c.name) LIKE ? THEN 3 ELSE 4 END, b.views DESC, b.id DESC"
-                )
-                order_params = [f"{full}%", f"%{full}%", f"%{full}%", f"%{full}%"]
-            else:
-                order, order_params = SORTS["newest"], []
-        else:
-            order, order_params = SORTS.get(sort, SORTS["newest"]), []
-
         conn = get_db_connection()
-        total = conn.execute(
-            f"SELECT COUNT(*) FROM books b LEFT JOIN categories c ON b.category_id = c.id {where_sql}",
-            params,
-        ).fetchone()[0]
-        page = max(1, page)
-        rows = conn.execute(
-            f"{BASE_SELECT} {where_sql} ORDER BY {order} LIMIT ? OFFSET ?",
-            params + order_params + [per_page, (page - 1) * per_page],
-        ).fetchall()
+        rows = conn.execute(f"{BASE_SELECT} {where_sql}", params).fetchall()
         conn.close()
-        return rows, total
+
+        toks = [t.lower() for t in tokens(q)]
+        if toks:
+            fields = SCOPES[scope]
+            rows = [
+                r for r in rows
+                if all(any(tok in _norm(r[col]) for col in fields) for tok in toks)
+            ]
+
+        if sort == "relevance":
+            if toks:
+                full = _norm(q).strip()
+
+                def _relevance_key(r):
+                    title_norm = _norm(r["title"])
+                    author_norm = _norm(r["author"])
+                    cat_norm = _norm(r["category_name"])
+                    if title_norm.startswith(full):
+                        rank = 0
+                    elif full in title_norm:
+                        rank = 1
+                    elif full in author_norm:
+                        rank = 2
+                    elif full in cat_norm:
+                        rank = 3
+                    else:
+                        rank = 4
+                    return (rank, -(r["views"] or 0), -(r["id"] or 0))
+
+                rows.sort(key=_relevance_key)
+            else:
+                rows.sort(key=lambda r: (r["created_at"] or "", r["id"] or 0), reverse=True)
+        elif sort == "popular":
+            rows.sort(key=lambda r: (r["views"] or 0, r["id"] or 0), reverse=True)
+        elif sort == "title":
+            rows.sort(key=lambda r: (_norm(r["title"]), r["id"] or 0))
+        elif sort == "author":
+            rows.sort(key=lambda r: (_norm(r["author"]), _norm(r["title"])))
+        elif sort == "year":
+            rows.sort(
+                key=lambda r: (r["publish_year"] is not None, r["publish_year"] or 0, r["id"] or 0),
+                reverse=True,
+            )
+        else:  # "newest" và mặc định
+            rows.sort(key=lambda r: (r["created_at"] or "", r["id"] or 0), reverse=True)
+
+        total = len(rows)
+        page = max(1, page)
+        start = (page - 1) * per_page
+        return rows[start:start + per_page], total
 
     @staticmethod
     def get_all(search="", category_id=None, sort="newest"):
@@ -88,26 +103,39 @@ class BookModel:
     @staticmethod
     def suggest(q, limit=6):
         """Gợi ý nhanh khi gõ: tên sách, tác giả, thể loại."""
-        toks = tokens(q)
+        toks = [t.lower() for t in tokens(q)]
         if not toks:
             return []
+
         conn = get_db_connection()
-        like = lambda col: " AND ".join([f"unaccent({col}) LIKE ?"] * len(toks))
-        args = [f"%{t}%" for t in toks]
-        out = []
-        for r in conn.execute(
-            f"SELECT id, title, author FROM books b WHERE {like('title')} "
-            f"ORDER BY views DESC LIMIT ?", args + [limit]).fetchall():
-            out.append({"type": "title", "label": r["title"], "sub": r["author"], "id": r["id"]})
-        for r in conn.execute(
-            f"SELECT author, COUNT(*) n FROM books WHERE {like('author')} "
-            f"GROUP BY author ORDER BY n DESC LIMIT 3", args).fetchall():
-            out.append({"type": "author", "label": r["author"], "sub": f"{r['n']} cuốn"})
-        for r in conn.execute(
-            f"SELECT c.id, c.name, COUNT(b.id) n FROM categories c LEFT JOIN books b ON b.category_id = c.id "
-            f"WHERE {like('c.name')} GROUP BY c.id LIMIT 3", args).fetchall():
-            out.append({"type": "category", "label": r["name"], "sub": f"{r['n']} cuốn", "id": r["id"]})
+        books = conn.execute(
+            "SELECT id, title, author FROM books ORDER BY views DESC"
+        ).fetchall()
+        categories = conn.execute(
+            "SELECT c.id, c.name, COUNT(b.id) AS n "
+            "FROM categories c LEFT JOIN books b ON b.category_id = c.id "
+            "GROUP BY c.id"
+        ).fetchall()
         conn.close()
+
+        def _match_all(text):
+            norm = _norm(text)
+            return all(t in norm for t in toks)
+
+        out = []
+        for r in [b for b in books if _match_all(b["title"])][:limit]:
+            out.append({"type": "title", "label": r["title"], "sub": r["author"], "id": r["id"]})
+
+        author_counts = {}
+        for b in books:
+            a = b["author"]
+            if _match_all(a):
+                author_counts[a] = author_counts.get(a, 0) + 1
+        for a, n in sorted(author_counts.items(), key=lambda item: -item[1])[:3]:
+            out.append({"type": "author", "label": a, "sub": f"{n} cuốn"})
+
+        for r in [c for c in categories if _match_all(c["name"])][:3]:
+            out.append({"type": "category", "label": r["name"], "sub": f"{r['n']} cuốn", "id": r["id"]})
         return out
 
     @staticmethod
