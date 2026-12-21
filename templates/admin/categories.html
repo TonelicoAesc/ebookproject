@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Quản lý thể loại — Quản trị{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="page-title mb-0">Quản lý thể loại</h1>
+    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm">‹ Bảng điều khiển</a>
+</div>
+<div class="card mb-4"><div class="card-header fw-bold">Thêm thể loại</div><div class="card-body">
+    <form method="POST" action="{{ url_for('admin.create_category') }}" class="row g-2">
+        <div class="col-md-4"><input type="text" name="name" class="form-control" placeholder="Tên thể loại" required></div>
+        <div class="col-md-6"><input type="text" name="description" class="form-control" placeholder="Mô tả"></div>
+        <div class="col-md-2"><button class="btn btn-primary w-100">Thêm</button></div>
+    </form>
+</div></div>
+<div class="card"><div class="table-responsive">
+<table class="table align-middle mb-0 small">
+    <thead class="table-light"><tr><th>ID</th><th>Tên thể loại và mô tả</th><th class="text-center">Số sách</th><th></th></tr></thead>
+    <tbody>
+    {% for c in categories %}
+    <tr>
+        <td>{{ c.id }}</td>
+        <td>
+            <form method="POST" action="{{ url_for('admin.edit_category', cat_id=c.id) }}" class="d-flex flex-wrap gap-2">
+                <input type="text" name="name" value="{{ c.name }}" class="form-control form-control-sm" style="width:200px" required>
+                <input type="text" name="description" value="{{ c.description }}" class="form-control form-control-sm" style="min-width:240px;flex:1">
+                <button class="btn btn-sm btn-outline-primary">Lưu</button>
+            </form>
+        </td>
+        <td class="text-center fw-bold">{{ c.book_count }}</td>
+        <td class="text-end">
+            <form method="POST" action="{{ url_for('admin.delete_category', cat_id=c.id) }}" onsubmit="return confirm('Xóa thể loại này? Sách thuộc thể loại sẽ chuyển thành chưa phân loại.');">
+                <button class="btn btn-sm btn-outline-danger">Xóa</button>
+            </form>
+        </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table></div></div>
+{% endblock %}

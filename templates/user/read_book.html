@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "_macros.html" import cover, book_card %}
+{% block title %}{{ book.title }} — Trang Sách{% endblock %}
+
+{% block content_wrapper %}
+<div class="reader-progress" aria-hidden="true"></div>
+<div class="container">
+    <header class="book-head">
+        <div>{{ cover(book) }}</div>
+        <div>
+            <h1>{{ book.title }}</h1>
+            <div class="meta">
+                <span>Tác giả <a href="{{ url_for('user.home', author=book.author) }}">{{ book.author }}</a></span>
+                {% if book.category_name %}<span>Thể loại <a href="{{ url_for('user.home', category_id=book.category_id) }}">{{ book.category_name }}</a></span>{% endif %}
+                {% if book.publish_year %}<span>Năm {{ book.publish_year }}</span>{% endif %}
+                <span>Khoảng {{ book.content|reading_minutes }} phút đọc</span>
+                <span>{{ book.views }} lượt đọc</span>
+            </div>
+            <p class="desc">{{ book.description }}</p>
+        </div>
+    </header>
+</div>
+
+<div class="reader-bar">
+    <div class="container in">
+        <a href="{{ url_for('user.home') }}" class="btn btn-outline-secondary btn-sm">‹ Thư viện</a>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <div class="seg" role="group" aria-label="Cỡ chữ">
+                <button type="button" id="btnFontDec" aria-label="Giảm cỡ chữ">A−</button>
+                <button type="button" id="btnFontInc" aria-label="Tăng cỡ chữ">A+</button>
+            </div>
+            <div class="seg" role="group" aria-label="Kiểu chữ">
+                <button type="button" data-font-btn="serif">Có chân</button>
+                <button type="button" data-font-btn="sans">Không chân</button>
+            </div>
+            <div class="seg" role="group" aria-label="Màu nền">
+                <button type="button" data-theme-btn="light">Sáng</button>
+                <button type="button" data-theme-btn="sepia">Giấy</button>
+                <button type="button" data-theme-btn="dark">Tối</button>
+            </div>
+            {% if session.get('user_id') %}
+            <form method="POST" action="{{ url_for('user.toggle_favorite', book_id=book.id) }}">
+                <button type="submit" class="btn btn-sm {% if is_favorite %}btn-primary{% else %}btn-outline-primary{% endif %}">{% if is_favorite %}Đã yêu thích{% else %}Lưu yêu thích{% endif %}</button>
+            </form>
+            {% else %}
+            <a class="btn btn-sm btn-outline-primary" href="{{ url_for('auth.login') }}">Đăng nhập để lưu</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <div class="reader-layout">
+        <nav class="toc" aria-label="Mục lục">
+            {% set heads = blocks|selectattr('type', 'equalto', 'h')|list %}
+            {% if heads %}
+            <h2>Mục lục</h2>
+            {% for h in heads %}<a href="#{{ h.id }}">{{ h.text }}</a>{% endfor %}
+            {% endif %}
+        </nav>
+        <article id="reader" class="reader" data-theme="light" data-font="serif">
+            <div class="reader-text">
+                {% for b in blocks %}
+                    {% if b.type == 'h' %}<h3 id="{{ b.id }}">{{ b.text }}</h3>{% else %}<p>{{ b.text }}</p>{% endif %}
+                {% endfor %}
+            </div>
+        </article>
+    </div>
+
+    {% if related %}
+    <section class="related">
+        <h2>Có thể bạn sẽ thích</h2>
+        <div class="book-grid">{% for r in related %}{{ book_card(r) }}{% endfor %}</div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

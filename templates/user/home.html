@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "_macros.html" import finder, book_card, cover %}
+{% block title %}{% if q %}“{{ q }}” — {% endif %}Trang Sách{% endblock %}
+
+{% block hero %}
+<section class="hero {% if is_filtered %}hero--compact{% endif %}">
+    <div class="container hero-inner">
+        <div>
+            <h1>{% if is_filtered %}Tìm sách{% else %}Tìm cuốn sách tiếp theo theo tên, tác giả hay thể loại.{% endif %}</h1>
+            <p class="lead-sm">Gõ vài chữ là có gợi ý ngay. Không cần gõ dấu: “nguyen minh chau” vẫn tìm ra Nguyễn Minh Châu.</p>
+            {{ finder(q=q, scope=scope, big=not is_filtered) }}
+        </div>
+        {% if popular_books|length >= 3 %}
+        <div class="hero-stack" aria-hidden="true">
+            {% for b in popular_books[:3] %}{{ cover(b) }}{% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
+
+{% block content_wrapper %}
+<div class="container">
+    {% if not is_filtered and page == 1 %}
+    <section class="popular">
+        <h2>Được đọc nhiều nhất</h2>
+        <div class="book-grid">
+            {% for b in popular_books %}{{ book_card(b) }}{% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    <div class="library" id="thu-vien">
+        <aside class="facet-col" aria-label="Bộ lọc">
+            <div class="facet">
+                <h2>Thể loại</h2>
+                <ul>
+                    <li><a href="{{ url_for('user.home', q=q or None, scope=scope if q else None, author=author or None) }}" class="{% if not selected_category %}on{% endif %}">Tất cả</a></li>
+                    {% for c in categories %}
+                    <li><a href="{{ url_for('user.home', q=q or None, scope=scope if q else None, author=author or None, category_id=c.id) }}" class="{% if selected_category and selected_category.id == c.id %}on{% endif %}"><span>{{ c.name }}</span><small>{{ c.book_count }}</small></a></li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div class="facet">
+                <h2>Tác giả</h2>
+                <ul>
+                    {% for a in authors %}
+                    <li><a href="{{ url_for('user.home', q=q or None, scope=scope if q else None, category_id=selected_category.id if selected_category else None, author=a.author) }}" class="{% if author == a.author %}on{% endif %}"><span>{{ a.author }}</span><small>{{ a.book_count }}</small></a></li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </aside>
+
+        <section>
+            <div class="results-head">
+                <h2>{% if is_filtered %}{{ total }} kết quả{% else %}Toàn bộ thư viện ({{ total }} cuốn){% endif %}</h2>
+                <form method="get" class="sort">
+                    {% if q %}<input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="scope" value="{{ scope }}">{% endif %}
+                    {% if selected_category %}<input type="hidden" name="category_id" value="{{ selected_category.id }}">{% endif %}
+                    {% if author %}<input type="hidden" name="author" value="{{ author }}">{% endif %}
+                    <label for="sort">Sắp xếp</label>
+                    <select name="sort" id="sort" class="form-select" data-autosubmit>
+                        {% for key, label in [('relevance','Phù hợp nhất'),('newest','Mới thêm'),('popular','Đọc nhiều'),('title','Tên sách A–Z'),('author','Tác giả A–Z'),('year','Năm xuất bản')] %}
+                        <option value="{{ key }}" {% if sort == key %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+            </div>
+
+            {% if is_filtered %}
+            <div class="chips">
+                {% if q %}<a class="chip" href="{{ url_for('user.home', category_id=selected_category.id if selected_category else None, author=author or None) }}" title="Bỏ từ khóa"><span>{{ {'all':'Từ khóa','title':'Tên sách','author':'Tác giả','category':'Thể loại'}[scope] }}: <b>{{ q }}</b></span><span class="x">×</span></a>{% endif %}
+                {% if selected_category %}<a class="chip" href="{{ url_for('user.home', q=q or None, scope=scope if q else None, author=author or None) }}"><span>Thể loại: <b>{{ selected_category.name }}</b></span><span class="x">×</span></a>{% endif %}
+                {% if author %}<a class="chip" href="{{ url_for('user.home', q=q or None, scope=scope if q else None, category_id=selected_category.id if selected_category else None) }}"><span>Tác giả: <b>{{ author }}</b></span><span class="x">×</span></a>{% endif %}
+                <a class="chip" href="{{ url_for('user.home') }}"><span>Xóa tất cả bộ lọc</span></a>
+            </div>
+            {% endif %}
+
+            {% if books %}
+            <div class="book-grid">
+                {% for b in books %}{{ book_card(b, q, scope) }}{% endfor %}
+            </div>
+
+            {% if pages > 1 %}
+            {% set args = request.args.to_dict() %}
+            <nav class="pager" aria-label="Phân trang">
+                {% if page > 1 %}<a href="{{ url_for('user.home', **dict(args, page=page-1)) }}#thu-vien">‹ Trước</a>{% else %}<span class="off">‹ Trước</span>{% endif %}
+                {% for n in range(1, pages + 1) %}
+                    {% if n == page %}<span class="cur" aria-current="page">{{ n }}</span>
+                    {% else %}<a href="{{ url_for('user.home', **dict(args, page=n)) }}#thu-vien">{{ n }}</a>{% endif %}
+                {% endfor %}
+                {% if page < pages %}<a href="{{ url_for('user.home', **dict(args, page=page+1)) }}#thu-vien">Sau ›</a>{% else %}<span class="off">Sau ›</span>{% endif %}
+            </nav>
+            {% endif %}
+            {% else %}
+            <div class="empty">
+                <h3>Không có cuốn nào khớp với bộ lọc hiện tại</h3>
+                <p class="mb-3">Thử gõ ngắn hơn, đổi phạm vi sang “Tất cả”, hoặc bỏ bớt bộ lọc.</p>
+                <a class="btn btn-primary" href="{{ url_for('user.home') }}">Xem toàn bộ thư viện</a>
+            </div>
+            {% endif %}
+        </section>
+    </div>
+</div>
+{% endblock %}

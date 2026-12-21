@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Lịch sử đọc — Trang Sách{% endblock %}
+{% block content %}
+<h1 class="page-title">Lịch sử đọc</h1>
+{% if records %}
+<div class="card"><div class="table-responsive">
+<table class="table table-hover align-middle mb-0">
+    <thead class="table-light"><tr><th>Tên sách</th><th>Tác giả</th><th>Thể loại</th><th>Thời điểm đọc</th><th></th></tr></thead>
+    <tbody>
+    {% for r in records %}
+    <tr>
+        <td class="fw-semibold">{{ r.title }}</td>
+        <td><a href="{{ url_for('user.home', author=r.author) }}">{{ r.author }}</a></td>
+        <td>{{ r.category_name or '—' }}</td>
+        <td class="text-muted">{{ r.read_at }}</td>
+        <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('user.read_book', book_id=r.book_id) }}">Đọc lại</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table></div></div>
+{% else %}
+<div class="empty"><h3>Chưa có lịch sử đọc</h3><p class="mb-3">Những cuốn bạn mở sẽ được ghi lại ở đây.</p><a class="btn btn-primary" href="{{ url_for('user.home') }}">Đến thư viện</a></div>
+{% endif %}
+{% endblock %}

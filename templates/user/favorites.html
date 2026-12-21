@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "_macros.html" import book_card %}
+{% block title %}Sách yêu thích — Trang Sách{% endblock %}
+{% block content %}
+<h1 class="page-title">Sách yêu thích</h1>
+{% if books %}
+<div class="book-grid">{% for b in books %}{{ book_card(b) }}{% endfor %}</div>
+{% else %}
+<div class="empty"><h3>Bạn chưa lưu cuốn nào</h3><p class="mb-3">Mở một cuốn sách và chọn “Lưu yêu thích” để thêm vào đây.</p><a class="btn btn-primary" href="{{ url_for('user.home') }}">Đến thư viện</a></div>
+{% endif %}
+{% endblock %}

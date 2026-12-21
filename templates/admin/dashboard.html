@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Quản trị hệ thống{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <h3 class="page-title mb-0">Bảng Điều Khiển Quản Trị</h3>
+    <div class="btn-group">
+        <a href="{{ url_for('admin.users') }}" class="btn btn-outline-primary btn-sm">Người dùng</a>
+        <a href="{{ url_for('admin.books') }}" class="btn btn-outline-primary btn-sm">Sách</a>
+        <a href="{{ url_for('admin.categories') }}" class="btn btn-outline-primary btn-sm">Danh mục</a>
+        <a href="{{ url_for('admin.logs') }}" class="btn btn-outline-primary btn-sm">Nhật ký hoạt động</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card stat text-center">
+            <div class="text-muted small">Tổng người dùng</div>
+            <div class="fs-2 fw-bold text-primary">{{ stats.total_users }}</div>
+            <div class="small text-muted">Hoạt động: {{ stats.active_users }} | Khóa: {{ stats.locked_users }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat text-center">
+            <div class="text-muted small">Tổng số sách</div>
+            <div class="fs-2 fw-bold text-success">{{ stats.total_books }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat text-center">
+            <div class="text-muted small">Danh mục sách</div>
+            <div class="fs-2 fw-bold text-info">{{ stats.total_categories }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat text-center">
+            <div class="text-muted small">Tổng lượt đọc</div>
+            <div class="fs-2 fw-bold text-warning">{{ stats.total_views }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-bold">Sách phổ biến theo lượt đọc</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Tên sách</th><th>Tác giả</th><th class="text-end">Lượt đọc</th></tr></thead>
+                    <tbody>
+                        {% for b in popular_books %}
+                        <tr>
+                            <td>{{ b.title }}</td>
+                            <td class="text-muted">{{ b.author }}</td>
+                            <td class="text-end fw-bold">{{ b.views }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-bold">Hoạt động gần đây</div>
+            <ul class="list-group list-group-flush">
+                {% for log in recent_logs %}
+                <li class="list-group-item small d-flex justify-content-between">
+                    <span><strong>{{ log.username or 'Hệ thống' }}</strong>: {{ log.action }}</span>
+                    <span class="text-muted">{{ log.created_at }}</span>
+                </li>
+                {% else %}
+                <li class="list-group-item text-muted small">Chưa có hoạt động nào.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

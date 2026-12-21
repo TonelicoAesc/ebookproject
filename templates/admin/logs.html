@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Nhật ký hoạt động{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="page-title mb-0">Lịch sử hoạt động người dùng</h3>
+    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm">← Dashboard</a>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-striped table-sm mb-0 small">
+            <thead class="table-light">
+                <tr><th>Thời gian</th><th>Tài khoản</th><th>Họ tên</th><th>Hành động</th></tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td class="text-muted">{{ log.created_at }}</td>
+                    <td class="fw-semibold">{{ log.username or 'Hệ thống' }}</td>
+                    <td>{{ log.full_name or '-' }}</td>
+                    <td>{{ log.action }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="text-center text-muted py-3">Chưa có dữ liệu nhật ký.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

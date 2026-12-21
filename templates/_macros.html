@@ -1,0 +1,38 @@
+{% macro cover(book, small=False) -%}
+<div class="cover{% if small %} cover-sm{% endif %}" style="--c: {{ book.cover_color or '#1d3557' }};" aria-hidden="true">
+    <span class="cover-title">{{ book.title }}</span>
+    <span class="cover-author">{{ book.author }}</span>
+</div>
+{%- endmacro %}
+
+{% macro book_card(book, q='', scope='all') -%}
+<article class="book">
+    <a href="{{ url_for('user.read_book', book_id=book.id) }}" tabindex="-1" aria-hidden="true">{{ cover(book) }}</a>
+    <div>
+        <h3><a href="{{ url_for('user.read_book', book_id=book.id) }}">{% if scope in ('all','title') %}{{ book.title|highlight(q) }}{% else %}{{ book.title }}{% endif %}</a></h3>
+        <p class="by"><a href="{{ url_for('user.home', author=book.author) }}">{% if scope in ('all','author') %}{{ book.author|highlight(q) }}{% else %}{{ book.author }}{% endif %}</a></p>
+        <p class="facts">
+            {% if book.category_name %}<a href="{{ url_for('user.home', category_id=book.category_id) }}">{% if scope in ('all','category') %}{{ book.category_name|highlight(q) }}{% else %}{{ book.category_name }}{% endif %}</a>{% endif %}
+            {% if book.publish_year %}<span>{{ book.publish_year }}</span>{% endif %}
+            <span>{{ book.views }} lượt đọc</span>
+        </p>
+    </div>
+</article>
+{%- endmacro %}
+
+{% macro finder(q='', scope='all', placeholder='Nhập tên sách, tác giả hoặc thể loại…', big=True) -%}
+<form class="finder" action="{{ url_for('user.home') }}" method="get" role="search" autocomplete="off">
+    <div class="finder-box">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" name="q" value="{{ q }}" placeholder="{{ placeholder }}" aria-label="Từ khóa tìm kiếm" {% if big %}autofocus{% endif %}>
+        <button type="submit">Tìm kiếm</button>
+    </div>
+    <div class="scope" role="radiogroup" aria-label="Phạm vi tìm kiếm">
+        <span class="scope-label">Tìm theo</span>
+        {% for key, label in [('all','Tất cả'),('title','Tên sách'),('author','Tác giả'),('category','Thể loại')] %}
+        <label><input type="radio" name="scope" value="{{ key }}" {% if scope == key %}checked{% endif %}><span>{{ label }}</span></label>
+        {% endfor %}
+    </div>
+    <div class="suggest" role="listbox"></div>
+</form>
+{%- endmacro %}
