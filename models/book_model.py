@@ -50,10 +50,12 @@ class BookModel:
         where_sql = " WHERE " + " AND ".join(where)
 
         conn = get_db_connection()
-        rows = conn.execute(f"{BASE_SELECT} {where_sql}", params).fetchall()
-        conn.close()
+        try:
+            rows = conn.execute(f"{BASE_SELECT} {where_sql}", params).fetchall()
+        finally:
+            conn.close()
 
-        toks = [_norm(t) for t in tokens(q) if t]
+        toks = [_norm(t) for t in tokens(q or "") if t]
         if toks:
             fields = SCOPES[scope]
             rows = [
@@ -63,7 +65,7 @@ class BookModel:
 
         if sort == "relevance":
             if toks:
-                full = _norm(q).strip()
+                full = _norm(q or "").strip()
 
                 def _relevance_key(r):
                     title_norm = _norm(r["title"])
@@ -112,20 +114,22 @@ class BookModel:
     @staticmethod
     def suggest(q, limit=6):
         """Gợi ý nhanh khi gõ: tên sách, tác giả, thể loại."""
-        toks = [_norm(t) for t in tokens(q) if t]
+        toks = [_norm(t) for t in tokens(q or "") if t]
         if not toks:
             return []
 
         conn = get_db_connection()
-        books = conn.execute(
-            "SELECT id, title, author FROM books ORDER BY views DESC"
-        ).fetchall()
-        categories = conn.execute(
-            "SELECT c.id, c.name, COUNT(b.id) AS n "
-            "FROM categories c LEFT JOIN books b ON b.category_id = c.id "
-            "GROUP BY c.id"
-        ).fetchall()
-        conn.close()
+        try:
+            books = conn.execute(
+                "SELECT id, title, author FROM books ORDER BY views DESC"
+            ).fetchall()
+            categories = conn.execute(
+                "SELECT c.id, c.name, COUNT(b.id) AS n "
+                "FROM categories c LEFT JOIN books b ON b.category_id = c.id "
+                "GROUP BY c.id"
+            ).fetchall()
+        finally:
+            conn.close()
 
         def _match_all(text):
             norm = _norm(text)
@@ -137,8 +141,8 @@ class BookModel:
 
         author_counts = {}
         for b in books:
-            a = b["author"]
-            if _match_all(a):
+            a = b["author"] or ""
+            if a and _match_all(a):
                 author_counts[a] = author_counts.get(a, 0) + 1
         for a, n in sorted(author_counts.items(), key=lambda item: -item[1])[:3]:
             out.append({"type": "author", "label": a, "sub": f"{n} cuốn"})
@@ -150,124 +154,150 @@ class BookModel:
     @staticmethod
     def get_authors(limit=8):
         conn = get_db_connection()
-        rows = conn.execute(
-            "SELECT author, COUNT(*) AS book_count FROM books "
-            "GROUP BY author ORDER BY book_count DESC, author ASC LIMIT ?", (limit,)
-        ).fetchall()
-        conn.close()
+        try:
+            rows = conn.execute(
+                "SELECT author, COUNT(*) AS book_count FROM books "
+                "GROUP BY author ORDER BY book_count DESC, author ASC LIMIT ?", (limit,)
+            ).fetchall()
+        finally:
+            conn.close()
         return rows
 
     @staticmethod
     def get_popular(limit=4):
         conn = get_db_connection()
-        books = conn.execute(
-            f"{BASE_SELECT} ORDER BY b.views DESC, b.id DESC LIMIT ?", (limit,)
-        ).fetchall()
-        conn.close()
+        try:
+            books = conn.execute(
+                f"{BASE_SELECT} ORDER BY b.views DESC, b.id DESC LIMIT ?", (limit,)
+            ).fetchall()
+        finally:
+            conn.close()
         return books
 
     @staticmethod
     def get_related(book, limit=4):
         """Sách cùng thể loại hoặc cùng tác giả."""
         conn = get_db_connection()
-        books = conn.execute(
-            f"{BASE_SELECT} WHERE b.id != ? AND (b.category_id = ? OR b.author = ?) "
-            f"ORDER BY (b.author = ?) DESC, b.views DESC LIMIT ?",
-            (book["id"], book["category_id"], book["author"], book["author"], limit),
-        ).fetchall()
-        conn.close()
+        try:
+            books = conn.execute(
+                f"{BASE_SELECT} WHERE b.id != ? AND (b.category_id = ? OR b.author = ?) "
+                f"ORDER BY (b.author = ?) DESC, b.views DESC LIMIT ?",
+                (book["id"], book["category_id"], book["author"], book["author"], limit),
+            ).fetchall()
+        finally:
+            conn.close()
         return books
 
     @staticmethod
     def get_by_id(book_id):
         conn = get_db_connection()
-        book = conn.execute(f"{BASE_SELECT} WHERE b.id = ?", (book_id,)).fetchone()
-        conn.close()
+        try:
+            book = conn.execute(f"{BASE_SELECT} WHERE b.id = ?", (book_id,)).fetchone()
+        finally:
+            conn.close()
         return book
 
     @staticmethod
     def increment_views(book_id):
         conn = get_db_connection()
-        conn.execute("UPDATE books SET views = views + 1 WHERE id = ?", (book_id,))
-        conn.commit()
-        conn.close()
+        try:
+            conn.execute("UPDATE books SET views = views + 1 WHERE id = ?", (book_id,))
+            conn.commit()
+        finally:
+            conn.close()
 
     @staticmethod
     def create(title, author, category_id, description, content, cover_color="#2c3e50",
                publish_year=None, tags=""):
         conn = get_db_connection()
-        cur = conn.cursor()
-        cur.execute(
-            """INSERT INTO books (title, author, category_id, description, content,
-                                  cover_color, publish_year, tags)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (title, author, category_id or None, description, content, cover_color,
-             publish_year or None, tags),
-        )
-        book_id = cur.lastrowid
-        conn.commit()
-        conn.close()
-        return book_id
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                """INSERT INTO books (title, author, category_id, description, content,
+                                      cover_color, publish_year, tags)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (title, author, category_id or None, description, content, cover_color,
+                 publish_year or None, tags),
+            )
+            book_id = cur.lastrowid
+            conn.commit()
+            return book_id
+        finally:
+            conn.close()
 
     @staticmethod
     def update(book_id, title, author, category_id, description, content, cover_color,
                publish_year=None, tags=""):
         conn = get_db_connection()
-        conn.execute(
-            """UPDATE books SET title = ?, author = ?, category_id = ?, description = ?,
-                   content = ?, cover_color = ?, publish_year = ?, tags = ?
-               WHERE id = ?""",
-            (title, author, category_id or None, description, content, cover_color,
-             publish_year or None, tags, book_id),
-        )
-        conn.commit()
-        conn.close()
+        try:
+            conn.execute(
+                """UPDATE books SET title = ?, author = ?, category_id = ?, description = ?,
+                       content = ?, cover_color = ?, publish_year = ?, tags = ?
+                   WHERE id = ?""",
+                (title, author, category_id or None, description, content, cover_color,
+                 publish_year or None, tags, book_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
 
     @staticmethod
     def delete(book_id):
         conn = get_db_connection()
-        conn.execute("DELETE FROM books WHERE id = ?", (book_id,))
-        conn.commit()
-        conn.close()
+        try:
+            conn.execute("DELETE FROM books WHERE id = ?", (book_id,))
+            conn.commit()
+        finally:
+            conn.close()
 
 
 class CategoryModel:
     @staticmethod
     def get_all():
         conn = get_db_connection()
-        categories = conn.execute(
-            """SELECT c.*, COUNT(b.id) AS book_count
-               FROM categories c LEFT JOIN books b ON c.id = b.category_id
-               GROUP BY c.id ORDER BY c.name ASC"""
-        ).fetchall()
-        conn.close()
+        try:
+            categories = conn.execute(
+                """SELECT c.*, COUNT(b.id) AS book_count
+                   FROM categories c LEFT JOIN books b ON c.id = b.category_id
+                   GROUP BY c.id ORDER BY c.name ASC"""
+            ).fetchall()
+        finally:
+            conn.close()
         return categories
 
     @staticmethod
     def get_by_id(category_id):
         conn = get_db_connection()
-        row = conn.execute("SELECT * FROM categories WHERE id = ?", (category_id,)).fetchone()
-        conn.close()
+        try:
+            row = conn.execute("SELECT * FROM categories WHERE id = ?", (category_id,)).fetchone()
+        finally:
+            conn.close()
         return row
 
     @staticmethod
     def create(name, description=""):
         conn = get_db_connection()
-        conn.execute("INSERT INTO categories (name, description) VALUES (?, ?)", (name, description))
-        conn.commit()
-        conn.close()
+        try:
+            conn.execute("INSERT INTO categories (name, description) VALUES (?, ?)", (name, description))
+            conn.commit()
+        finally:
+            conn.close()
 
     @staticmethod
     def update(category_id, name, description=""):
         conn = get_db_connection()
-        conn.execute("UPDATE categories SET name = ?, description = ? WHERE id = ?",
-                     (name, description, category_id))
-        conn.commit()
-        conn.close()
+        try:
+            conn.execute("UPDATE categories SET name = ?, description = ? WHERE id = ?",
+                         (name, description, category_id))
+            conn.commit()
+        finally:
+            conn.close()
 
     @staticmethod
     def delete(category_id):
         conn = get_db_connection()
-        conn.execute("DELETE FROM categories WHERE id = ?", (category_id,))
-        conn.commit()
-        conn.close()
+        try:
+            conn.execute("DELETE FROM categories WHERE id = ?", (category_id,))
+            conn.commit()
+        finally:
+            conn.close()
