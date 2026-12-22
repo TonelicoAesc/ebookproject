@@ -31,6 +31,13 @@ def _norm(value):
     return unaccent(str(value or "")).lower()
 
 
+def _to_int(value, default=0):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
 class BookModel:
     @staticmethod
     def search(q="", scope="all", category_id=None, author="", sort="relevance",
@@ -81,27 +88,30 @@ class BookModel:
                         rank = 3
                     else:
                         rank = 4
-                    return (rank, -(r["views"] or 0), -(r["id"] or 0))
+                    return (rank, -_to_int(r["views"]), -_to_int(r["id"]))
 
                 rows.sort(key=_relevance_key)
             else:
-                rows.sort(key=lambda r: (r["created_at"] or "", r["id"] or 0), reverse=True)
+                rows.sort(key=lambda r: (str(r["created_at"] or ""), _to_int(r["id"])), reverse=True)
         elif sort == "popular":
-            rows.sort(key=lambda r: (r["views"] or 0, r["id"] or 0), reverse=True)
+            rows.sort(key=lambda r: (_to_int(r["views"]), _to_int(r["id"])), reverse=True)
         elif sort == "title":
-            rows.sort(key=lambda r: (_norm(r["title"]), r["id"] or 0))
+            rows.sort(key=lambda r: (_norm(r["title"]), _to_int(r["id"])))
         elif sort == "author":
             rows.sort(key=lambda r: (_norm(r["author"]), _norm(r["title"])))
         elif sort == "year":
-            rows.sort(
-                key=lambda r: (r["publish_year"] is not None, r["publish_year"] or 0, r["id"] or 0),
-                reverse=True,
-            )
+            def _year_key(r):
+                y = r["publish_year"]
+                has_year = y not in (None, "")
+                return (has_year, _to_int(y) if has_year else 0, _to_int(r["id"]))
+
+            rows.sort(key=_year_key, reverse=True)
         else:  # "newest" và mặc định
-            rows.sort(key=lambda r: (r["created_at"] or "", r["id"] or 0), reverse=True)
+            rows.sort(key=lambda r: (str(r["created_at"] or ""), _to_int(r["id"])), reverse=True)
 
         total = len(rows)
-        page = max(1, page)
+        page = max(1, _to_int(page, 1))
+        per_page = max(1, _to_int(per_page, PER_PAGE))
         start = (page - 1) * per_page
         return rows[start:start + per_page], total
 
