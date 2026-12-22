@@ -1,0 +1,1 @@
+__pycache__/, *.py[cod], database.db, *.sql, .env, .venv/, venv/
