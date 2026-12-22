@@ -12,7 +12,7 @@
         <td class="fw-semibold">{{ r.title }}</td>
         <td><a href="{{ url_for('user.home', author=r.author) }}">{{ r.author }}</a></td>
         <td>{{ r.category_name or '—' }}</td>
-        <td class="text-muted">{{ r.read_at }}</td>
+        <td class="text-muted">{{ r.read_at | vn_time }}</td>
         <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('user.read_book', book_id=r.book_id) }}">Đọc lại</a></td>
     </tr>
     {% endfor %}

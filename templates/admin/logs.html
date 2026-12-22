@@ -15,7 +15,7 @@
             <tbody>
                 {% for log in logs %}
                 <tr>
-                    <td class="text-muted">{{ log.created_at }}</td>
+                    <td class="text-muted">{{ log.created_at | vn_time }}</td>
                     <td class="fw-semibold">{{ log.username or 'Hệ thống' }}</td>
                     <td>{{ log.full_name or '-' }}</td>
                     <td>{{ log.action }}</td>
