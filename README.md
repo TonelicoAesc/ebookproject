@@ -69,6 +69,7 @@ Sau khi thêm hoặc thay đổi biến môi trường trên Vercel, cần **Red
 
 ```text
 ebookproject/
+├── analytics.py               # Phân tích dữ liệu
 ├── app.py                     # Khởi tạo ứng dụng Flask, đăng ký blueprint & template filters
 ├── config.py                  # Cấu hình SECRET_KEY và đường dẫn SQLite cục bộ
 ├── utils.py                   # Bỏ dấu tiếng Việt, tô sáng từ khóa, tách chương, ước tính thời gian đọc
