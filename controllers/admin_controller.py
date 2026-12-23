@@ -3,6 +3,7 @@ from models.user_model import UserModel
 from models.book_model import BookModel, CategoryModel
 from models.history_model import HistoryModel
 from controllers.auth_controller import admin_required
+from analytics import build_dashboard_analytics
 
 admin_bp = Blueprint("admin", __name__)
 
@@ -13,11 +14,13 @@ def dashboard():
     stats = HistoryModel.get_system_stats()
     popular_books = BookModel.get_popular(limit=6)
     recent_logs = HistoryModel.get_activity_logs(limit=10)
+    analytics = build_dashboard_analytics(total_users=stats["total_users"])
     return render_template(
         "admin/dashboard.html",
         stats=stats,
         popular_books=popular_books,
         recent_logs=recent_logs,
+        analytics=analytics,
     )
 
 

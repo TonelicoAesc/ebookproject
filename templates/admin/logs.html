@@ -6,25 +6,33 @@
     <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm">← Dashboard</a>
 </div>
 
-<div class="card border-0 shadow-sm">
-    <div class="table-responsive">
-        <table class="table table-striped table-sm mb-0 small">
-            <thead class="table-light">
-                <tr><th>Thời gian</th><th>Tài khoản</th><th>Họ tên</th><th>Hành động</th></tr>
-            </thead>
-            <tbody>
-                {% for log in logs %}
-                <tr>
-                    <td class="text-muted">{{ log.created_at | vn_time }}</td>
-                    <td class="fw-semibold">{{ log.username or 'Hệ thống' }}</td>
-                    <td>{{ log.full_name or '-' }}</td>
-                    <td>{{ log.action }}</td>
-                </tr>
-                {% else %}
-                <tr><td colspan="4" class="text-center text-muted py-3">Chưa có dữ liệu nhật ký.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+<div data-live-filter>
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <input type="search" data-filter-input class="form-control form-control-sm" style="max-width:340px;" placeholder="Lọc nhanh tài khoản, hành động, ngày giờ…">
+        <span class="small text-muted ms-auto" data-filter-count></span>
+    </div>
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-striped table-sm mb-0 small">
+                <thead class="table-light">
+                    <tr><th>Thời gian</th><th>Tài khoản</th><th>Họ tên</th><th>Hành động</th></tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr data-filter-item
+                        data-search="{{ log.created_at | vn_time }} {{ log.username or 'Hệ thống' }} {{ log.full_name or '' }} {{ log.action }}">
+                        <td class="text-muted">{{ log.created_at | vn_time }}</td>
+                        <td class="fw-semibold">{{ log.username or 'Hệ thống' }}</td>
+                        <td>{{ log.full_name or '-' }}</td>
+                        <td>{{ log.action }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="text-center text-muted py-3">Chưa có dữ liệu nhật ký.</td></tr>
+                    {% endfor %}
+                    <tr data-filter-empty hidden><td colspan="4" class="text-center text-muted py-3">Không có nhật ký khớp từ khóa.</td></tr>
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endblock %}

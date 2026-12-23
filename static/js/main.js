@@ -7,7 +7,11 @@
         if (!input || !box) return;
         let timer = null, items = [], idx = -1, seq = 0;
 
-        const close = () => { form.classList.remove("has-suggest"); idx = -1; };
+        const close = () => {
+            form.classList.remove("has-suggest");
+            box.innerHTML = "";
+            idx = -1;
+};
         const setActive = (i) => {
             const links = box.querySelectorAll("a");
             links.forEach((a, n) => a.classList.toggle("is-active", n === i));
@@ -116,5 +120,80 @@ document.addEventListener("DOMContentLoaded", () => {
             const f = modal.querySelector(`[name="${k}"]`);
             if (f) f.value = v == null ? "" : v;
         }
+    });
+});
+// ===== Đổi giao diện sáng/tối toàn trang (lưu ở trình duyệt) =====
+document.addEventListener("DOMContentLoaded", () => {
+    const btn = document.getElementById("siteThemeToggle");
+    if (!btn) return;
+
+    function syncIcon(theme) {
+        btn.textContent = theme === "dark" ? "☀️" : "🌙";
+        btn.setAttribute("title", theme === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối");
+    }
+
+    const current = document.documentElement.getAttribute("data-bs-theme") || "light";
+    syncIcon(current);
+
+    btn.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-bs-theme") === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-bs-theme", next);
+        try { localStorage.setItem("ebook-site-theme", next); } catch (e) {}
+        syncIcon(next);
+        window.dispatchEvent(new CustomEvent("site-theme-change", { detail: { theme: next } }));
+    });
+});
+
+// ===== Lọc tức thì không dấu tiếng Việt cho các bảng quản trị =====
+document.addEventListener("DOMContentLoaded", () => {
+    const norm = (str) =>
+        String(str || "")
+            .toLowerCase()
+            .replace(/[đĐ]/g, "d")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "");
+
+    document.querySelectorAll("[data-live-filter]").forEach((root) => {
+        const input = root.querySelector("[data-filter-input]");
+        const selects = Array.from(root.querySelectorAll("[data-filter-select]"));
+        const items = Array.from(root.querySelectorAll("[data-filter-item]"));
+        const countEl = root.querySelector("[data-filter-count]");
+        const emptyRow = root.querySelector("[data-filter-empty]");
+
+        function apply() {
+            const q = norm(input ? input.value.trim() : "");
+            let visible = 0;
+
+            items.forEach((row) => {
+                let ok = !q || norm(row.dataset.search).includes(q);
+                if (ok) {
+                    for (const sel of selects) {
+                        const key = sel.dataset.filterSelect;
+                        const val = sel.value;
+                        if (!val) continue;
+                        const rowVal = (row.dataset[key] || "").trim();
+                        if (val === "__none__") {
+                            if (rowVal) { ok = false; break; }
+                        } else if (norm(rowVal) !== norm(val)) {
+                            ok = false;
+                            break;
+                        }
+                    }
+                }
+                row.hidden = !ok;
+                if (ok) visible += 1;
+            });
+
+            if (countEl) {
+                countEl.textContent = `Hiển thị ${visible}/${items.length}`;
+            }
+            if (emptyRow) {
+                emptyRow.hidden = !(items.length > 0 && visible === 0);
+            }
+        }
+
+        if (input) input.addEventListener("input", apply);
+        selects.forEach((sel) => sel.addEventListener("change", apply));
+        apply();
     });
 });

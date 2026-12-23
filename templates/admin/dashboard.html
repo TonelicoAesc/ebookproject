@@ -12,44 +12,110 @@
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-md-3">
-        <div class="card stat text-center">
+    <div class="col-md-3 col-6">
+        <div class="card stat text-center h-100">
             <div class="text-muted small">Tổng người dùng</div>
             <div class="fs-2 fw-bold text-primary">{{ stats.total_users }}</div>
             <div class="small text-muted">Hoạt động: {{ stats.active_users }} | Khóa: {{ stats.locked_users }}</div>
+            <div class="small text-muted">+{{ analytics.new_users_7d }} mới trong 7 ngày</div>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card stat text-center">
+    <div class="col-md-3 col-6">
+        <div class="card stat text-center h-100">
             <div class="text-muted small">Tổng số sách</div>
             <div class="fs-2 fw-bold text-success">{{ stats.total_books }}</div>
+            <div class="small text-muted">Đã có lượt đọc: {{ analytics.read_books }}/{{ stats.total_books }} ({{ analytics.read_books_rate }}%)</div>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card stat text-center">
+    <div class="col-md-3 col-6">
+        <div class="card stat text-center h-100">
             <div class="text-muted small">Danh mục sách</div>
             <div class="fs-2 fw-bold text-info">{{ stats.total_categories }}</div>
+            {% if analytics.top_cat_names %}
+            <div class="small text-muted">Phổ biến: {{ analytics.top_cat_names | join(', ') }}</div>
+            {% endif %}
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card stat text-center">
+    <div class="col-md-3 col-6">
+        <div class="card stat text-center h-100">
             <div class="text-muted small">Tổng lượt đọc</div>
-            <div class="fs-2 fw-bold text-warning">{{ stats.total_views }}</div>
+            <div class="fs-2 fw-bold text-warning">{{ "{:,}".format(stats.total_views) }}</div>
+            <div class="small text-muted">7 ngày (đã ĐN): +{{ analytics.reads_7d }} | TB {{ analytics.avg_7d }}/ngày</div>
+        </div>
+    </div>
+</div>
+
+<div class="charts-grid mb-4">
+    <div class="card p-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div>
+                <div class="fw-bold">Xu hướng lượt đọc &amp; Dự báo 3 ngày tới</div>
+                <div class="small text-muted">Theo lịch sử đọc của tài khoản đã đăng nhập (giờ VN)</div>
+            </div>
+            {% if analytics.trend_pct is not none %}
+            <span class="analytics-badge">
+                {{ '+' if analytics.trend_pct >= 0 else '' }}{{ analytics.trend_pct }}% so với TB 7 ngày
+            </span>
+            {% endif %}
+        </div>
+        <div class="chart-box">
+            <canvas id="trendChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card p-3">
+        <div class="fw-bold mb-2">Phân bố thể loại đọc nhiều nhất</div>
+        <div class="chart-box">
+            {% if analytics.cat_labels %}
+            <canvas id="categoryChart"></canvas>
+            {% else %}
+            <p class="small text-muted mb-0">Chưa có dữ liệu lượt đọc theo thể loại.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card p-3">
+        <div class="fw-bold mb-2">Sách nổi bật &amp; Dự báo người dùng</div>
+        <div class="small text-muted mb-1">Tăng nhanh 7 ngày qua (so 7 ngày trước):</div>
+        <ul class="hot-list small mb-3">
+            {% for b in analytics.hot_books %}
+            <li>
+                <a href="{{ url_for('user.read_book', book_id=b.id) }}" class="fw-semibold">{{ b.title }}</a>
+                <span class="text-muted">({{ b.recent }} lượt)</span>
+                {% if b.pct is not none %}
+                <span class="analytics-badge">{{ '+' if b.pct >= 0 else '' }}{{ b.pct }}%</span>
+                {% else %}
+                <span class="analytics-badge">+{{ b.diff }} mới</span>
+                {% endif %}
+            </li>
+            {% else %}
+            <li class="text-muted">Chưa có lượt đọc từ thành viên trong 7 ngày qua.</li>
+            {% endfor %}
+        </ul>
+
+        <div class="small border-top pt-2">
+            <div class="text-muted mb-1">Ước tính người dùng 30 ngày tới:</div>
+            {% if analytics.new_users_30d > 0 %}
+            <div>Giữ nhịp 30 ngày qua (+{{ analytics.new_users_30d }} mới): đạt khoảng <strong>{{ analytics.projected_total_30d }}</strong> thành viên{% if analytics.user_growth_pct is not none %} (+{{ analytics.user_growth_pct }}%){% endif %}.</div>
+            {% else %}
+            <div class="text-muted">Chưa có tài khoản mới trong 30 ngày qua.</div>
+            {% endif %}
+            <div class="mt-2">Tỷ lệ sách đã có lượt đọc: <strong>{{ analytics.read_books_rate }}%</strong> ({{ analytics.read_books }}/{{ stats.total_books }} cuốn)</div>
         </div>
     </div>
 </div>
 
 <div class="row g-4">
     <div class="col-md-6">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white fw-bold">Sách phổ biến theo lượt đọc</div>
+        <div class="card">
+            <div class="card-header fw-bold">Sách phổ biến theo lượt đọc</div>
             <div class="table-responsive">
                 <table class="table table-sm mb-0">
                     <thead><tr><th>Tên sách</th><th>Tác giả</th><th class="text-end">Lượt đọc</th></tr></thead>
                     <tbody>
                         {% for b in popular_books %}
                         <tr>
-                            <td>{{ b.title }}</td>
+                            <td><a href="{{ url_for('user.read_book', book_id=b.id) }}" class="text-body">{{ b.title }}</a></td>
                             <td class="text-muted">{{ b.author }}</td>
                             <td class="text-end fw-bold">{{ b.views }}</td>
                         </tr>
@@ -60,13 +126,13 @@
         </div>
     </div>
     <div class="col-md-6">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white fw-bold">Hoạt động gần đây</div>
+        <div class="card">
+            <div class="card-header fw-bold">Hoạt động gần đây</div>
             <ul class="list-group list-group-flush">
                 {% for log in recent_logs %}
-                <li class="list-group-item small d-flex justify-content-between">
+                <li class="list-group-item small d-flex justify-content-between gap-2">
                     <span><strong>{{ log.username or 'Hệ thống' }}</strong>: {{ log.action }}</span>
-                    <span class="text-muted">{{ log.created_at | vn_time }}</span>
+                    <span class="text-muted text-nowrap">{{ log.created_at | vn_time }}</span>
                 </li>
                 {% else %}
                 <li class="list-group-item text-muted small">Chưa có hoạt động nào.</li>
@@ -75,4 +141,111 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script id="analytics-data" type="application/json">{{ analytics | tojson }}</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    (function () {
+        const dataEl = document.getElementById("analytics-data");
+        if (!dataEl || typeof Chart === "undefined") return;
+        const data = JSON.parse(dataEl.textContent);
+        let trendChart = null;
+        let categoryChart = null;
+
+        function getPalette() {
+            const dark = document.documentElement.getAttribute("data-bs-theme") === "dark";
+            return {
+                text: dark ? "#cbd5e1" : "#334155",
+                grid: dark ? "rgba(148, 163, 184, 0.16)" : "rgba(20, 40, 60, 0.08)",
+                surface: dark ? "#16202a" : "#ffffff",
+                line: dark ? "#22b8cf" : "#0b7285",
+                fill: dark ? "rgba(34, 184, 207, 0.16)" : "rgba(11, 114, 133, 0.12)",
+                forecast: dark ? "#fbbf24" : "#0d9488",
+            };
+        }
+
+        const p = getPalette();
+        const trendCanvas = document.getElementById("trendChart");
+        if (trendCanvas) {
+            trendChart = new Chart(trendCanvas, {
+                type: "line",
+                data: {
+                    labels: data.trend_labels,
+                    datasets: [
+                        {
+                            label: "Thực tế",
+                            data: data.actual_series,
+                            borderColor: p.line,
+                            backgroundColor: p.fill,
+                            tension: 0.3,
+                            fill: true,
+                            pointRadius: 3,
+                        },
+                        {
+                            label: "Dự báo (tuyến tính)",
+                            data: data.forecast_series,
+                            borderColor: p.forecast,
+                            borderDash: [6, 4],
+                            tension: 0.3,
+                            fill: false,
+                            pointRadius: 3,
+                        },
+                    ],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: p.text } } },
+                    scales: {
+                        x: { ticks: { color: p.text }, grid: { color: p.grid } },
+                        y: { beginAtZero: true, ticks: { color: p.text, precision: 0 }, grid: { color: p.grid } },
+                    },
+                },
+            });
+        }
+
+        const catCanvas = document.getElementById("categoryChart");
+        if (catCanvas && data.cat_labels.length > 0) {
+            categoryChart = new Chart(catCanvas, {
+                type: "doughnut",
+                data: {
+                    labels: data.cat_labels,
+                    datasets: [{
+                        data: data.cat_values,
+                        backgroundColor: ["#0b7285", "#3b82f6", "#e76f51", "#6a4c93", "#94a3b8"],
+                        borderColor: p.surface,
+                        borderWidth: 2,
+                    }],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: "bottom", labels: { color: p.text, boxWidth: 12 } } },
+                },
+            });
+        }
+
+        window.addEventListener("site-theme-change", () => {
+            const c = getPalette();
+            if (trendChart) {
+                trendChart.data.datasets[0].borderColor = c.line;
+                trendChart.data.datasets[0].backgroundColor = c.fill;
+                trendChart.data.datasets[1].borderColor = c.forecast;
+                trendChart.options.plugins.legend.labels.color = c.text;
+                trendChart.options.scales.x.ticks.color = c.text;
+                trendChart.options.scales.x.grid.color = c.grid;
+                trendChart.options.scales.y.ticks.color = c.text;
+                trendChart.options.scales.y.grid.color = c.grid;
+                trendChart.update();
+            }
+            if (categoryChart) {
+                categoryChart.options.plugins.legend.labels.color = c.text;
+                categoryChart.data.datasets[0].borderColor = c.surface;
+                categoryChart.update();
+            }
+        });
+    })();
+</script>
 {% endblock %}

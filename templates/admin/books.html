@@ -28,45 +28,56 @@
     </div>
 </div>
 
-<form method="GET" class="d-flex flex-wrap gap-2 mb-3">
-    <input type="search" name="search" value="{{ search }}" class="form-control" style="max-width:360px" placeholder="Tìm sách…">
-    <select name="scope" class="form-select" style="width:auto">
-        {% for key, label in [('all','Tất cả'),('title','Tên sách'),('author','Tác giả'),('category','Thể loại')] %}
-        <option value="{{ key }}" {% if scope == key %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-    </select>
-    <button class="btn btn-primary">Tìm</button>
-    {% if search %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.books') }}">Xóa lọc</a>{% endif %}
-</form>
+<div data-live-filter>
+    <form method="GET" class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <input type="search" name="search" value="{{ search }}" data-filter-input class="form-control" style="max-width:320px" placeholder="Lọc nhanh tên sách, tác giả, từ khóa (không dấu)…">
+        <select name="scope" class="form-select" style="width:auto">
+            {% for key, label in [('all','Tất cả'),('title','Tên sách'),('author','Tác giả'),('category','Thể loại')] %}
+            <option value="{{ key }}" {% if scope == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <select data-filter-select="category" class="form-select" style="width:auto" aria-label="Lọc theo thể loại">
+            <option value="">Mọi thể loại</option>
+            {% for c in categories %}<option value="{{ c.name }}">{{ c.name }}</option>{% endfor %}
+            <option value="__none__">Chưa phân loại</option>
+        </select>
+        <button class="btn btn-primary">Tìm</button>
+        {% if search %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.books') }}">Xóa lọc</a>{% endif %}
+        <span class="small text-muted ms-auto" data-filter-count></span>
+    </form>
 
-<div class="card"><div class="table-responsive">
-    <table class="table table-hover align-middle mb-0 small">
-        <thead class="table-light"><tr><th>ID</th><th>Tên sách</th><th>Tác giả</th><th>Thể loại</th><th>Năm</th><th class="text-end">Lượt đọc</th><th></th></tr></thead>
-        <tbody>
-        {% for b in books %}
-        <tr>
-            <td>{{ b.id }}</td>
-            <td class="fw-semibold">{{ b.title }}</td>
-            <td>{{ b.author }}</td>
-            <td>{{ b.category_name or '—' }}</td>
-            <td>{{ b.publish_year or '—' }}</td>
-            <td class="text-end fw-bold">{{ b.views }}</td>
-            <td class="text-end text-nowrap">
-                <a href="{{ url_for('user.read_book', book_id=b.id) }}" class="btn btn-sm btn-outline-secondary">Xem</a>
-                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#bookModal"
-                        data-url="{{ url_for('admin.edit_book', book_id=b.id) }}"
-                        data-book='{{ {"title": b.title, "author": b.author, "category_id": b.category_id, "publish_year": b.publish_year, "tags": b.tags, "description": b.description, "content": b.content, "cover_color": b.cover_color}|tojson }}'>Sửa</button>
-                <form method="POST" action="{{ url_for('admin.delete_book', book_id=b.id) }}" class="d-inline" onsubmit="return confirm('Xóa sách này?');">
-                    <button class="btn btn-sm btn-outline-danger">Xóa</button>
-                </form>
-            </td>
-        </tr>
-        {% else %}
-        <tr><td colspan="7" class="text-center text-muted py-4">Không có sách nào.</td></tr>
-        {% endfor %}
-        </tbody>
-    </table>
-</div></div>
+    <div class="card"><div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light"><tr><th>ID</th><th>Tên sách</th><th>Tác giả</th><th>Thể loại</th><th>Năm</th><th class="text-end">Lượt đọc</th><th></th></tr></thead>
+            <tbody>
+            {% for b in books %}
+            <tr data-filter-item
+                data-search="{{ b.title }} {{ b.author }} {{ b.category_name or '' }} {{ b.tags or '' }}"
+                data-category="{{ b.category_name or '' }}">
+                <td>{{ b.id }}</td>
+                <td class="fw-semibold">{{ b.title }}</td>
+                <td>{{ b.author }}</td>
+                <td>{{ b.category_name or '—' }}</td>
+                <td>{{ b.publish_year or '—' }}</td>
+                <td class="text-end fw-bold">{{ b.views }}</td>
+                <td class="text-end text-nowrap">
+                    <a href="{{ url_for('user.read_book', book_id=b.id) }}" class="btn btn-sm btn-outline-secondary">Xem</a>
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#bookModal"
+                            data-url="{{ url_for('admin.edit_book', book_id=b.id) }}"
+                            data-book='{{ {"title": b.title, "author": b.author, "category_id": b.category_id, "publish_year": b.publish_year, "tags": b.tags, "description": b.description, "content": b.content, "cover_color": b.cover_color}|tojson }}'>Sửa</button>
+                    <form method="POST" action="{{ url_for('admin.delete_book', book_id=b.id) }}" class="d-inline" onsubmit="return confirm('Xóa sách này?');">
+                        <button class="btn btn-sm btn-outline-danger">Xóa</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="text-center text-muted py-4">Không có sách nào.</td></tr>
+            {% endfor %}
+            <tr data-filter-empty hidden><td colspan="7" class="text-center text-muted py-4">Không tìm thấy sách khớp bộ lọc.</td></tr>
+            </tbody>
+        </table>
+    </div></div>
+</div>
 
 <div class="modal fade" id="bookModal" tabindex="-1" aria-labelledby="bookModalTitle" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
