@@ -1,4 +1,4 @@
-# Trang Sách — Website đọc sách điện tử & quản trị người dùng
+# Trang Sách — đọc sách điện tử & quản trị người dùng
 
 Website thư viện e-book xây dựng theo mô hình **MVC** bằng **Python · Flask · Jinja2 · Bootstrap 5**, hỗ trợ **SQLite** khi chạy cục bộ và **Turso (libSQL HTTP pipeline)** khi triển khai trên **Vercel**.
 
