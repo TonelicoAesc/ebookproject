@@ -19,6 +19,7 @@ Website thư viện e-book xây dựng theo mô hình **MVC** bằng **Python ·
 - **Quản lý người dùng:** Tìm kiếm, thêm, sửa, đặt lại mật khẩu, khóa/mở khóa và xóa tài khoản (chặn tự hạ quyền, tự khóa hoặc tự xóa chính mình).
 - **Quản lý sách & danh mục:** Thêm, sửa, xóa sách (qua modal) và quản lý thể loại.
 - **Nhật ký hoạt động:** Theo dõi 150 thao tác gần nhất trong hệ thống theo giờ Việt Nam (`UTC+7`).
+- **Thống kê dữ liệu:** xu hướng đọc sách và dự báo.
 
 ## Công nghệ sử dụng
 - **Backend:** Python, Flask (`>=3.0.0`), Werkzeug (`>=3.0.0`) — không cần thêm SDK bên ngoài để gọi Turso (sử dụng `urllib.request` tới endpoint `/v2/pipeline`).
@@ -69,6 +70,7 @@ Sau khi thêm hoặc thay đổi biến môi trường trên Vercel, cần **Red
 
 ```text
 ebookproject/
+├── analytics.py               # Phân tích dữ liệu
 ├── app.py                     # Khởi tạo ứng dụng Flask, đăng ký blueprint & template filters
 ├── config.py                  # Cấu hình SECRET_KEY và đường dẫn SQLite cục bộ
 ├── utils.py                   # Bỏ dấu tiếng Việt, tô sáng từ khóa, tách chương, ước tính thời gian đọc
